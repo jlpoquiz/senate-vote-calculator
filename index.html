@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Senate impeachment vote calculator</title>
+<meta name="description" content="An interactive model of the Senate impeachment vote. Set each senator's chance of voting guilty and see how the two-thirds threshold moves with attendance.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Senate impeachment vote calculator">
+<meta property="og:description" content="Set each senator's chance of voting guilty and see how the two-thirds threshold moves with attendance. Default values are for illustration only.">
+<meta property="og:url" content="https://jlpoquiz.github.io/senate-vote-calculator/">
+<meta property="og:image" content="https://jlpoquiz.github.io/senate-vote-calculator/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a newspaper graphics-desk calculator, sober and exact
+   IDEA the Senate tally board: a count of guilty votes against a line that moves with attendance
+   PICTURE the live probability drawn large beside the distribution of guilty votes, the threshold marked
+   COLOUR deep flag blue ground band, white panels, flag red for conviction, gold for the threshold line
+   TYPE Archivo 800 for figures and titles, Source Sans 3 for text
+   LAYOUT laptop: result left, chart right in the blue band; phone: title, result, chart, then inputs */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1226);--ink:light-dark(#0f1a33,#e8ecf6);--mute:light-dark(#4a5672,#a4aec6);--line:light-dark(#d9deea,#263152);--panel:light-dark(#f3f5fa,#121b36);--blue:#0b2a78;--blueTxt:light-dark(#0b2a78,#8fb0ff);--red:light-dark(#c8102e,#ff5a6e);--gold:#f5c518;--nb:light-dark(#9fb2dc,#4a5f99)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Archivo,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0}
+h2{font-size:clamp(26px,3.2vw,34px);margin-bottom:14px}
+h3{font-size:19px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--blueTxt)}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.note{font-size:14px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--blue);color:#fff}
+.hero h1{font-size:clamp(32px,4.4vw,50px);max-width:20ch}
+.hero .lede{color:#d4ddf5;font-size:17px;margin-top:12px}
+.hero .byline{color:#fff;font-weight:600;font-size:15px;margin:0}
+.board{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,40px);margin-top:28px;align-items:stretch}
+.res{background:#fff;color:#0f1a33;border-radius:6px;padding:22px 24px;display:flex;flex-direction:column;gap:14px}
+.big{font-family:Archivo,sans-serif;font-weight:800;font-size:clamp(64px,9vw,104px);line-height:.95;letter-spacing:-.04em;color:#c8102e}
+.res .lab{font-weight:600;font-size:15px;color:#4a5672}
+.cta{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:4px;background:#c8102e;color:#fff;font:700 17px Archivo,sans-serif;text-decoration:none}
+.cta:hover{background:#a50d26}
+.cta2{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:4px;border:2px solid #0b2a78;color:#0b2a78;font:700 16px Archivo,sans-serif;text-decoration:none}
+.cta2:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.cta:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hint{font-size:14px;color:#4a5672;margin:0}
+.alt{border-top:1px solid #d9deea;padding-top:12px;display:grid;grid-template-columns:1fr auto;gap:4px 16px;font-size:15px}
+.alt b{font-family:Archivo,sans-serif;font-size:20px;text-align:right}
+.chart{background:#0a2263;border-radius:6px;padding:18px 18px 12px;display:flex;flex-direction:column}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tabs button{font:600 14px "Source Sans 3",sans-serif;color:#d4ddf5;background:transparent;border:1px solid #3b55a3;border-radius:20px;padding:8px 12px;min-height:40px;cursor:pointer}
+.tabs button[aria-pressed=true]{background:#fff;color:#0b2a78;border-color:#fff}
+.tabs button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.cap{font-size:15px;color:#d4ddf5;margin-bottom:10px}
+.bars{position:relative;flex:1;min-height:240px;display:flex;align-items:flex-end;gap:3px;padding-top:22px;border-bottom:1px solid #6f86c7}
+.col{flex:1;position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end}
+.col i{display:block;background:#7f97d6;border-radius:2px 2px 0 0;transition:height .35s ease}
+.col.win i{background:#ff4d63}
+.col span{position:absolute;left:50%;transform:translateX(-50%);font-size:12px;color:#fff;white-space:nowrap}
+.col.need::before{content:"";position:absolute;left:-2px;top:0;bottom:0;border-left:2px dashed var(--gold)}
+.ax{display:flex;gap:3px;font-size:12px;color:#b9c6ea;margin-top:4px}
+.ax div{flex:1;text-align:center}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:#d4ddf5;margin-top:10px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.disc{margin-top:22px;border-left:3px solid var(--gold);padding:4px 0 4px 14px;color:#e8edfa;font-size:15px;max-width:none}
+.disc p{max-width:90ch;margin:0}
+@media(max-width:760px){.board{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.col span{display:none}.ax div:nth-child(even){visibility:hidden}}
+</style>
+<header class="band hero">
+ <div class="wrap">
+  <h1>Will the Senate convict Sara Duterte?</h1>
+  <p class="lede">Every probability here can be changed. Set how likely each senator is to vote guilty, and how likely the uncertain ones are to show up. The calculator works out the chance that guilty votes reach two-thirds of the senators present.</p>
+  <p class="byline">The default values are illustrative. Set your own.</p>
+  <div class="board">
+   <div class="res" aria-live="polite">
+    <div class="lab">Probability of conviction</div>
+    <div class="big num" id="pMain">75%</div>
+    <div class="lab" id="pSub">Expected guilty votes among the 20 certain attendees: 14.3. Conviction needs 14.</div>
+    <div class="alt">
+     <span>If Legarda and Bato can't both attend</span><b class="num" id="pAlt">76%</b>
+     <span>Chance of falling exactly one vote short (baseline)</span><b class="num" id="pShort">19%</b>
+    </div>
+    <a class="cta" href="#inputs">Set your own probabilities &darr;</a>
+    <a class="cta2" href="#share">Share your result</a>
+    <p class="hint">These results use the default values. Change any senator's chance of voting guilty, or who attends, and every number updates.</p>
+   </div>
+   <div class="chart">
+    <div class="tabs" id="tabs" role="group" aria-label="Attendance scenario"></div>
+    <div class="cap" id="cap"></div>
+    <div class="bars" id="bars"></div>
+    <div class="ax" id="ax"></div>
+    <div class="key"><span><i style="background:#ff4d63"></i>Enough to convict</span><span><i style="background:#7f97d6"></i>Short of two-thirds</span><span><i style="background:var(--gold)"></i>Votes needed</span></div>
+   </div>
+  </div>
+  <div class="disc" role="note"><p><b>About these numbers.</b> The default probabilities are for illustration only. They don't suggest that any senator has made up their mind, and they aren't an assessment of how any senator will or should vote. Each senator-judge decides on the evidence and arguments before the impeachment court. Change the numbers to test your own scenarios.</p></div>
+ </div>
+</header>
+
+
+<style>
+.inputs{background:var(--panel)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px 40px}
+.att{display:grid;gap:14px;margin-bottom:28px;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:16px 18px}
+.rhead{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:12px;padding:2px 0 10px;border-bottom:2px solid var(--ink);font:700 16px Archivo,sans-serif;color:var(--ink)}
+.rhead span:last-child{color:var(--red)}
+.numw{display:flex;align-items:center;gap:4px;font-weight:600}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 150px 76px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.who b{display:block;font-weight:600;line-height:1.2}
+.who small{color:var(--mute);font-size:13px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red);background:transparent;cursor:pointer}
+input[type=number]{width:64px;font:16px "Source Sans 3",sans-serif;padding:8px 6px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);text-align:right}
+input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0 18px}
+.btn{font:600 15px "Source Sans 3",sans-serif;min-height:44px;padding:0 16px;border-radius:4px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.out{opacity:.7}
+.ctl{display:flex;align-items:center;gap:6px}
+.stp{display:none;width:44px;height:44px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);font:700 22px Archivo,sans-serif;cursor:pointer;touch-action:manipulation}
+.stp:active{background:var(--line)}
+input[type=range]{touch-action:pan-y}
+.totop{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:10;display:flex;align-items:center;gap:6px;min-height:48px;padding:0 16px;border-radius:24px;background:var(--blue);color:#fff;font:700 15px Archivo,sans-serif;text-decoration:none;box-shadow:0 2px 8px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s}
+.totop.show{opacity:1;pointer-events:auto}
+.totop:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.callout{font-size:18px;font-weight:600;border-left:4px solid var(--red);padding:6px 0 6px 14px;margin:0 0 14px}
+.callout b{color:var(--red)}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr);row-gap:0}.grid2>div:nth-child(2)>h3{display:none}#listA{border-bottom:0;border-radius:6px 6px 0 0;padding-bottom:0}#listA .row:last-child{border-bottom:1px solid var(--line)}#listB{border-top:0;border-radius:0 0 6px 6px;padding-top:0}#listB .rhead{display:none}}
+@media(max-width:440px){.rhead{grid-template-columns:minmax(0,1fr) auto}.row{grid-template-columns:minmax(0,1fr) 76px}.row input[type=range]{grid-column:1/-1;grid-row:2}}
+</style>
+<section class="band inputs" id="inputs">
+ <div class="wrap">
+  <h2>Set your own probabilities</h2>
+  <p>Drag a slider or type a percentage. Everything on the page updates as you go. Your changes stay in your own browser tab and don't change anyone else's view.</p>
+  <p class="callout">Each slider sets that senator's <b>chance of voting guilty</b>, from 0% (certain to acquit) to 100% (certain to convict).</p>
+  <p class="note">The starting values are for illustration only. They aren't claims about any senator's decision or a definitive assessment of their votes.</p>
+  <div class="tools"><button class="btn" id="copy" type="button">Copy my numbers</button><span class="note" id="copyMsg" role="status"></span></div>
+  <h3>Senators whose attendance is uncertain</h3>
+  <div class="att" id="att"></div>
+  <div class="grid2">
+   <div><h3>Certain to attend (20)</h3><div class="card" id="listA"></div></div>
+   <div><h3>&nbsp;</h3><div class="card" id="listB"></div>
+    <div class="card out" style="margin-top:18px"><h3>Not voting</h3><p class="note" style="margin:0">Jinggoy Estrada and Rodante Marcoleta are both in detention and have not attended any trial day, so the model leaves them out.</p></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.share{background:var(--blue);color:#fff}
+.share h2{color:#fff}
+.share p{color:#d4ddf5}
+.sgrid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.prev{width:100%;aspect-ratio:4/5;border-radius:6px;background:#0a2263;display:block;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.sbtns{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 16px}
+.sbtn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border-radius:4px;font:700 16px Archivo,sans-serif;text-decoration:none;cursor:pointer;border:2px solid #fff;background:transparent;color:#fff}
+.sbtn.pri{background:#fff;color:#0b2a78}
+.sbtn.fb{background:#1877f2;border-color:#1877f2}
+.sbtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.share ol{margin:0 0 16px;padding-left:1.3em;color:#e8edfa;max-width:62ch}
+.share ol li{margin-bottom:6px}
+.share textarea{width:100%;min-height:120px;font:15px/1.5 "Source Sans 3",sans-serif;padding:10px;border-radius:4px;border:1px solid #3b55a3;background:#0a2263;color:#fff;resize:vertical}
+.smsg{min-height:1.4em;font-weight:600;color:var(--gold)!important}
+@media(max-width:700px){.sgrid{grid-template-columns:minmax(0,1fr)}.prev{max-width:340px;margin:0 auto}}
+</style>
+<section class="band share" id="share">
+ <div class="wrap">
+  <h2>Share your result</h2>
+  <p>Turn your scenario into an image for Instagram or Facebook. The image shows your result and the link back to this calculator.</p>
+  <div class="sgrid">
+   <img class="prev" id="shareImg" alt="Image of your result to share">
+   <div>
+    <div class="sbtns">
+     <button type="button" class="sbtn pri" id="nativeShare" hidden>Share image</button>
+     <button type="button" class="sbtn pri" id="saveImg">Save image</button>
+     <button type="button" class="sbtn" id="copyCap">Copy caption and link</button>
+     <a class="sbtn fb" id="fbShare" href="#" target="_blank" rel="noopener">Share on Facebook</a>
+    </div>
+    <p class="smsg" id="shareMsg" role="status"></p>
+    <h3 style="color:#fff">For Instagram</h3>
+    <ol>
+     <li>Tap Share image and choose Instagram, or save the image. If neither works on your device, press and hold the image (or right-click it) to save it.</li>
+     <li>Copy the caption and link.</li>
+     <li>Post the image and paste the caption. In a Story, add a Link sticker with the calculator's address.</li>
+    </ol>
+    <h3 style="color:#fff">For Facebook</h3>
+    <ol>
+     <li>Tap Share on Facebook to post the calculator's link, then paste your caption.</li>
+     <li>Or post the saved image with the caption, which includes the link.</li>
+    </ol>
+    <label for="capText" class="note" style="color:#d4ddf5">Your caption</label>
+    <textarea id="capText" readonly></textarea>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.scen{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td.r,th.r{text-align:right}
+tr.tot td{font-weight:700;border-bottom:0;border-top:2px solid var(--ink)}
+</style>
+<section class="band" id="scenarios">
+ <div class="wrap">
+  <h2>The vote threshold moves with attendance</h2>
+  <p>The Senate counts only senators who are present. With 20 or 21 present, conviction needs 14 votes. If both Legarda and Bato attend, 22 are present and the bar rises to 15.</p>
+  <div class="scen">
+   <table>
+    <thead><tr><th>Who attends</th><th class="r">Senators voting</th><th class="r">Votes needed</th><th class="r">Chance of this scenario</th><th class="r">Chance of conviction</th></tr></thead>
+    <tbody id="scenBody"></tbody>
+   </table>
+  </div>
+  <p class="note" style="margin-top:10px">The overall figure weights each scenario's conviction chance by how likely that scenario is, treating Legarda's and Bato's attendance as independent.</p>
+ </div>
+</section>
+
+<style>
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:18px;margin-top:8px}
+.step{border-top:3px solid var(--blueTxt);padding-top:12px}
+.step p{font-size:16px}
+code{font-family:ui-monospace,Menlo,monospace;font-size:14px;background:var(--panel);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.eg{margin-top:20px;background:var(--panel);border-radius:6px;padding:16px 18px}
+</style>
+<section class="band" id="method">
+ <div class="wrap">
+  <h2>How the calculation works</h2>
+  <div class="steps">
+   <div class="step"><h3>1. Count the votes one senator at a time</h3><p>Start with a 100% chance of zero guilty votes. Add each senator in turn. If a senator votes guilty with probability <i>p</i>, every possible total either stays the same (chance 1 − <i>p</i>) or goes up by one (chance <i>p</i>).</p><p>After all 20 certain attendees, this gives the exact chance of every total from 0 to 20. Statisticians call this a Poisson binomial distribution.</p></div>
+   <div class="step"><h3>2. Apply the two-thirds rule</h3><p>Conviction needs at least two-thirds of the senators present, rounded up: <code>votes needed = ceiling(2 × present ÷ 3)</code>. The chance of conviction in a scenario is the sum of the chances of every total at or above that line.</p><p>For Legarda or Bato, the calculator adds them to the 20-senator distribution in the same way, then applies the threshold for 21 or 22 senators.</p></div>
+   <div class="step"><h3>3. Weight the attendance scenarios</h3><p>Each attendance scenario has its own chance. With Legarda attending at <i>a</i> and Bato at <i>b</i>, independently:</p><p><code>P = (1−a)(1−b)·P₂₀ + a(1−b)·P₊L + (1−a)b·P₊B + ab·P₊LB</code></p><p>The alternative figure assumes at most one of them attends: <code>(1−a−b)·P₂₀ + a·P₊L + b·P₊B</code>.</p></div>
+  </div>
+  <div class="eg" id="worked"></div>
+ </div>
+</section>
+
+<style>
+.assume ol{margin:0;padding-left:1.4em;columns:2 340px;column-gap:48px}
+.assume li{break-inside:avoid;margin-bottom:12px;max-width:62ch}
+.assume li.key b{color:var(--red)}
+footer{border-top:1px solid var(--line)}
+</style>
+<section class="band assume" id="assumptions" style="background:var(--panel)">
+ <div class="wrap">
+  <h2>Assumptions</h2>
+  <ol>
+   <li>Conviction needs two-thirds of the senators present, rounded up: 14 of 20, 14 of 21 and 15 of 22. This follows the Sept. 23 Senate ruling, which the Supreme Court has now upheld.</li>
+   <li>Every senator present votes guilty or not guilty. No one abstains, and no one leaves before the vote. An abstention would still count toward the senators present, so it would work like a not-guilty vote.</li>
+   <li>The 20 baseline senators definitely attend.</li>
+   <li>Estrada and Marcoleta definitely don't attend, since both are in detention.</li>
+   <li>Legarda and Bato are the only senators whose attendance is uncertain. Bato's scenario means he attends and the Senate allows him to vote.</li>
+   <li>The main result assumes Legarda and Bato decide to attend independently of each other. The alternative result assumes at most one of them attends.</li>
+   <li>Each senator's chance of voting guilty stays the same whoever else attends. For example, Bato showing up doesn't sway anyone else's vote.</li>
+   <li class="key"><b>Votes are independent of each other. This is the biggest assumption.</b> In practice, senators may vote depending on the votes already cast.</li>
+   <li>Legarda's and Bato's chances of voting guilty apply only if they attend.</li>
+   <li>Nothing stops the trial before the vote, such as a court order, a postponement, a resignation or a change in leadership.</li>
+   <li>The default probabilities are for illustration only, not estimates from data or statements by any senator, so the result is only as good as those inputs.</li>
+  </ol>
+ </div>
+</section>
+
+<footer class="band">
+ <div class="wrap note">
+  <p>Source for the voting threshold and attendance: <a href="https://newsinfo.inquirer.net/2355171/sc-junks-vp-allies-bid-vs-impeach-vote-ruling">Inquirer.net, "SC junks VP allies' bid vs impeach vote ruling"</a>. The senators are expected to vote on December 17, 2026.</p>
+  <p>Model and method by John Lourenze Poquiz.</p>
+  <p><b>Disclaimer.</b> Default probabilities are for illustration only. This page is a probability exercise for exploring scenarios. The defaults don't suggest that any senator-judge has prejudged the case or made up their mind, and they aren't a definitive assessment of, or a prediction about, any senator's vote. Nothing here is meant to influence the proceedings or comment on the merits of the case.</p>
+ </div>
+</footer>
+
+<a href="#" class="totop" id="toTop" aria-label="Back to top">&uarr; Top</a>
+
+<script>
+{
+const DEF=[
+ ["Bam Aquino","KANP",100],["Risa Hontiveros","Akbayan",100],["Panfilo \"Ping\" Lacson","Independent",100],["Lito Lapid","NPC",100],["Kiko Pangilinan","Liberal",100],["Tito Sotto","NPC",100],["Erwin Tulfo","Lakas",100],["Win Gatchalian","NPC",100],["Raffy Tulfo","Independent",100],["JV Ejercito","NPC",100],
+ ["Francis \"Chiz\" Escudero","NPC",90],["Joel Villanueva","Independent",80],["Juan Miguel \"Migz\" Zubiri","Independent",85],["Mark Villar","Nacionalista",70],["Camille Villar","Nacionalista",40],["Bong Go","PDP",20],["Pia Cayetano","Nacionalista",20],["Alan Peter Cayetano","Independent",20],["Robin Padilla","PDP",0],["Imee Marcos","Nacionalista",0]];
+const DEF_U={leg:{name:"Loren Legarda",party:"NPC",att:30,g:15},bato:{name:"Ronald \"Bato\" dela Rosa",party:"PDP",att:10,g:0}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+let st;
+const fresh=()=>({p:DEF.map(d=>d[2]),u:JSON.parse(JSON.stringify(DEF_U))});
+st=fresh();
+let view=0;
+const $=id=>document.getElementById(id);
+const pct=(x,d=1)=>(x*100).toFixed(d).replace(/\.0$/,"")+"%";
+const conv=(dist,p)=>{const o=new Array(dist.length+1).fill(0);dist.forEach((v,k)=>{o[k]+=v*(1-p);o[k+1]+=v*p});return o};
+const r1=x=>(Math.round(x*10+1e-9)/10).toFixed(1);
+const need=n=>Math.ceil(2*n/3-1e-9);
+const tail=(d,k)=>d.slice(k).reduce((a,b)=>a+b,0);
+const clamp=v=>Math.max(0,Math.min(100,Math.round(Number(v)||0)));
+function slider(id,label,sub,val){return `<div class="row"><label class="who" for="${id}"><b>${esc(label)}</b><small>${esc(sub)}</small></label><input type="range" min="0" max="100" step="5" value="${val}" id="${id}" aria-label="${esc(label)}"><span class="ctl"><button type="button" class="stp" data-for="${id}" data-d="-5" aria-label="Lower ${esc(label)} by 5 points">&minus;</button><span class="numw"><input type="number" min="0" max="100" step="1" value="${val}" id="${id}n" aria-label="${esc(label)}, percent"><span aria-hidden="true">%</span></span><button type="button" class="stp" data-for="${id}" data-d="5" aria-label="Raise ${esc(label)} by 5 points">+</button></span></div>`}
+function buildInputs(){
+ const rows=DEF.map((d,i)=>slider("s"+i,d[0],d[1],st.p[i]));
+ const head=`<div class="rhead"><span>Senator</span><span>Chance of voting guilty</span></div>`;
+ $("listA").innerHTML=head+rows.slice(0,10).join("");
+ $("listB").innerHTML=head+rows.slice(10).join("");
+ $("att").innerHTML=["leg","bato"].map(k=>{const u=st.u[k];return `<div class="card"><h3>${esc(u.name)} <small class="note">${esc(u.party)}</small></h3>${slider(k+"A","Chance of attending",k==="bato"?"Attends and is allowed to vote, %":"%",u.att)}${slider(k+"G","Chance of voting guilty","If present, %",u.g)}</div>`}).join("");
+}
+function compute(){
+ const ps=st.p.map(v=>v/100);
+ let d=[1];ps.forEach(p=>d=conv(d,p));
+ const a=st.u.leg.att/100,b=st.u.bato.att/100,gl=st.u.leg.g/100,gb=st.u.bato.g/100;
+ const dL=conv(d,gl),dB=conv(d,gb),dLB=conv(dL,gb);
+ const sc=[
+  {name:"The 20 certain attendees",short:"Baseline",n:20,dist:d,w:(1-a)*(1-b),wx:1-a-b},
+  {name:"Baseline + Legarda",short:"+ Legarda",n:21,dist:dL,w:a*(1-b),wx:a},
+  {name:"Baseline + Bato",short:"+ Bato",n:21,dist:dB,w:(1-a)*b,wx:b},
+  {name:"Baseline + Legarda + Bato",short:"+ Both",n:22,dist:dLB,w:a*b,wx:0}];
+ sc.forEach(s=>{s.k=need(s.n);s.pc=tail(s.dist,s.k)});
+ const main=sc.reduce((t,s)=>t+s.w*s.pc,0);
+ const alt=a+b<=1?sc.reduce((t,s)=>t+s.wx*s.pc,0):null;
+ return {sc,main,alt,exp:ps.reduce((x,y)=>x+y,0),short:d[13]||0,a,b};
+}
+function render(){
+ const r=compute();
+ $("pMain").textContent=pct(r.main);
+ $("pAlt").textContent=r.alt===null?"n/a":pct(r.alt);
+ $("pShort").textContent=pct(r.short);
+ if(typeof queueShare==="function")queueShare();
+ $("pSub").textContent=`Expected guilty votes among the 20 certain attendees: ${r1(r.exp)}. Conviction needs 14.`;
+ $("scenBody").innerHTML=r.sc.map(s=>`<tr><td>${s.name}</td><td class="r num">${s.n}</td><td class="r num">${s.k}</td><td class="r num">${pct(s.w)}</td><td class="r num">${(s.pc*100).toFixed(1)}%</td></tr>`).join("")+`<tr class="tot"><td>Overall</td><td></td><td></td><td class="r num">100%</td><td class="r num">${pct(r.main)}</td></tr>`;
+ $("tabs").innerHTML=r.sc.map((s,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===view}">${s.short}</button>`).join("");
+ const s=r.sc[view];
+ $("cap").textContent=`${s.name}: ${s.n} voting, ${s.k} needed. Chance of conviction ${pct(s.pc)}.`;
+ const lo=Math.max(0,Math.min(s.k-5,s.dist.findIndex(v=>v>0.0005))),hi=s.n;
+ const ks=[];for(let k=lo;k<=hi;k++)ks.push(k);
+ const mx=Math.max(...ks.map(k=>s.dist[k]),0.0001);
+ $("bars").innerHTML=ks.map(k=>{const v=s.dist[k],h=v/mx*100;return `<div class="col${k>=s.k?" win":""}${k===s.k?" need":""}" title="${k} guilty votes: ${pct(v,1)}"><span style="bottom:calc(${h}% + 3px)">${v>=0.01?Math.round(v*100)+"%":""}</span><i style="height:${h}%"></i></div>`}).join("");
+ $("ax").innerHTML=ks.map(k=>`<div>${k}</div>`).join("");
+ const d=r.sc[0].dist;
+ $("worked").innerHTML=`<h3>With the current numbers</h3><p>Among the 20 certain attendees, the chance of exactly 13 guilty votes is <b class="num">${pct(d[13]||0)}</b>, of exactly 14 is <b class="num">${pct(d[14]||0)}</b>, and of 14 or more is <b class="num">${pct(r.sc[0].pc)}</b>. Weighting the four scenarios by their chances (${r.sc.map(x=>pct(x.w)).join(", ")}) gives the overall <b class="num">${pct(r.main)}</b>.</p>${r.alt===null?'<p class="note">The alternative figure needs the two attendance chances to add up to 100% or less.</p>':""}`;
+}
+function wire(id,set){const s=$(id),n=$(id+"n");s.addEventListener("input",()=>{n.value=s.value;set(+s.value);render()});n.addEventListener("change",()=>{const v=clamp(n.value);n.value=v;s.value=v;set(v);render()})}
+function bind(){
+ DEF.forEach((_,i)=>wire("s"+i,v=>st.p[i]=v));
+ ["leg","bato"].forEach(k=>{wire(k+"A",v=>st.u[k].att=v);wire(k+"G",v=>st.u[k].g=v)});
+}
+$("tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;view=+b.dataset.i;render()});
+$("copy").addEventListener("click",async()=>{const r=compute();const lines=DEF.map((d,i)=>`${d[0]}: ${st.p[i]}%`);lines.push(`Legarda: attends ${st.u.leg.att}%, guilty ${st.u.leg.g}%`,`Bato: attends ${st.u.bato.att}%, guilty ${st.u.bato.g}%`,`Probability of conviction: ${pct(r.main)}`);try{await navigator.clipboard.writeText(lines.join("\n"));$("copyMsg").textContent="Copied."}catch(e){$("copyMsg").textContent="Your browser blocked copying."}});
+document.addEventListener("click",e=>{const b=e.target.closest(".stp");if(!b)return;const r=$(b.dataset.for);r.value=clamp(+r.value+(+b.dataset.d));r.dispatchEvent(new Event("input"))});
+let g=null;
+const undo=()=>{if(g&&g.scroll&&g.r.value!==g.v){g.r.value=g.v;g.r.dispatchEvent(new Event("input"))}};
+document.addEventListener("touchstart",e=>{const r=e.target.closest('input[type=range]');if(!r){g=null;return}const t=e.touches[0];g={r,v:r.value,x:t.clientX,y:t.clientY,decided:false,scroll:false}},{passive:true});
+document.addEventListener("touchmove",e=>{if(!g)return;const t=e.touches[0],dx=Math.abs(t.clientX-g.x),dy=Math.abs(t.clientY-g.y);if(!g.decided&&(dx>6||dy>6)){g.decided=true;g.scroll=dy>dx}undo()},{passive:true});
+document.addEventListener("touchend",()=>{undo();g=null},{passive:true});
+document.addEventListener("touchcancel",()=>{undo();g=null},{passive:true});
+const top=$("toTop");
+const onScroll=()=>top.classList.toggle("show",window.scrollY>500);
+window.addEventListener("scroll",onScroll,{passive:true});onScroll();
+top.addEventListener("click",e=>{e.preventDefault();const still=window.matchMedia("(prefers-reduced-motion: reduce)").matches;window.scrollTo({top:0,behavior:still?"auto":"smooth"})});
+
+const APP="https://jlpoquiz.github.io/senate-vote-calculator/";
+$("fbShare").href="https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(APP);
+const isDefault=()=>{const f=fresh();return st.p.every((v,i)=>v===f.p[i])&&["leg","bato"].every(k=>st.u[k].att===f.u[k].att&&st.u[k].g===f.u[k].g)};
+function caption(){const r=compute(),d=isDefault();
+ return (d?`Using the calculator's default illustrative values, the Senate impeachment vote model gives a ${pct(r.main)} chance of conviction.`:`I set my own probabilities in a model of the Senate impeachment vote and got a ${pct(r.main)} chance of conviction.`)+
+ ` Conviction needs two-thirds of the senators present, so the bar moves with attendance.\n\nThe numbers are for illustration only, not a prediction about any senator's vote. Try your own scenario: ${APP}`}
+let shareBlob=null,shareUrl=null,shareT=null;
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+function wrapText(c,t,x,y,maxW,lh){const w=t.split(" ");let line="";for(const word of w){const test=line?line+" "+word:word;if(c.measureText(test).width>maxW&&line){c.fillText(line,x,y);y+=lh;line=word}else line=test}if(line)c.fillText(line,x,y);return y}
+function drawShare(){
+ const r=compute(),W=1080,H=1350,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
+ const D="Archivo, Arial, sans-serif",T="'Source Sans 3', Arial, sans-serif";
+ c.fillStyle="#0b2a78";c.fillRect(0,0,W,H);
+ c.fillStyle="#f5c518";c.fillRect(0,0,W,14);
+ c.fillStyle="#d4ddf5";c.font=`600 34px ${T}`;c.fillText(isDefault()?"Default illustrative scenario":"My scenario",80,110);
+ c.fillStyle="#fff";c.font=`800 64px ${D}`;wrapText(c,"Will the Senate convict Sara Duterte?",80,190,920,72);
+ c.fillStyle="#fff";rr(c,80,300,920,330,16);c.fill();
+ c.fillStyle="#4a5672";c.font=`600 34px ${T}`;c.fillText("Chance of conviction",120,370);
+ c.fillStyle="#c8102e";c.font=`800 190px ${D}`;c.fillText(pct(r.main),110,560);
+ c.fillStyle="#4a5672";c.font=`600 30px ${T}`;c.fillText(`Expected guilty votes: ${r1(r.exp)} of 20. Votes needed: 14 (15 if 22 attend).`,120,605);
+ const s0=r.sc[0],lo=Math.max(0,Math.min(s0.k-5,s0.dist.findIndex(v=>v>0.0005))),ks=[];for(let k=lo;k<=s0.n;k++)ks.push(k);
+ const mx=Math.max(...ks.map(k=>s0.dist[k]),1e-4),bx=80,bw=920,by=1010,bh=230,gap=6,cw=(bw-gap*(ks.length-1))/ks.length;
+ c.fillStyle="#d4ddf5";c.font=`600 30px ${T}`;c.fillText("Guilty votes among the 20 certain attendees",80,686);
+ ks.forEach((k,i)=>{const v=s0.dist[k],h=v/mx*bh,x=bx+i*(cw+gap);c.fillStyle=k>=s0.k?"#ff4d63":"#7f97d6";c.fillRect(x,by-h,cw,h);
+  c.fillStyle="#b9c6ea";c.font=`500 24px ${T}`;c.textAlign="center";c.fillText(String(k),x+cw/2,by+34);c.textAlign="left";
+  if(k===s0.k){c.strokeStyle="#f5c518";c.lineWidth=4;c.setLineDash([12,10]);c.beginPath();c.moveTo(x-gap/2,by-bh-20);c.lineTo(x-gap/2,by);c.stroke();c.setLineDash([]);c.fillStyle="#f5c518";c.font=`700 26px ${T}`;c.fillText(`${s0.k} needed`,x+8,by-bh-28)}});
+ c.fillStyle="#f5c518";c.font=`700 34px ${D}`;c.fillText("Set your own probabilities:",80,1140);
+ c.fillStyle="#fff";c.font=`700 38px ${T}`;c.fillText(APP.replace("https://",""),80,1192);
+ c.fillStyle="#b9c6ea";c.font=`400 26px ${T}`;wrapText(c,"Probabilities are for illustration only. Not a prediction about any senator's vote.",80,1262,920,34);
+ cv.toBlob(b=>{if(!b)return;shareBlob=b;if(shareUrl)URL.revokeObjectURL(shareUrl);shareUrl=URL.createObjectURL(b);$("shareImg").src=shareUrl},"image/png");
+ $("capText").value=caption();
+}
+const queueShare=()=>{clearTimeout(shareT);shareT=setTimeout(drawShare,350)};
+$("saveImg").addEventListener("click",()=>{const m=$("shareMsg");
+ if(!shareBlob){m.textContent="The image is still being made. Try again in a moment.";return}
+ const a=document.createElement("a");a.href=shareUrl;a.download="senate-conviction-scenario.png";document.body.appendChild(a);a.click();a.remove();m.textContent="Image saved. Check your downloads."});
+$("nativeShare").addEventListener("click",async()=>{const m=$("shareMsg");
+ if(!shareBlob){m.textContent="The image is still being made. Try again in a moment.";return}
+ const f=new File([shareBlob],"senate-conviction-scenario.png",{type:"image/png"});
+ try{await navigator.share({files:[f],text:caption()});m.textContent="Shared."}catch(e){if(e&&e.name!=="AbortError")m.textContent="Sharing didn't work here. Save the image instead."}});
+$("copyCap").addEventListener("click",async()=>{const m=$("shareMsg"),t=$("capText");t.value=caption();
+ try{await navigator.clipboard.writeText(t.value);m.textContent="Caption and link copied."}catch(e){t.focus();t.select();m.textContent="Select the caption below and copy it."}});
+try{const t=new File([new Blob(["x"],{type:"image/png"})],"t.png",{type:"image/png"});if(navigator.canShare&&navigator.canShare({files:[t]}))$("nativeShare").hidden=false}catch(e){}
+(document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(drawShare);
+buildInputs();bind();render();
+}
+</script>
+</body>
+</html>
